@@ -21,7 +21,7 @@ import { requireAuth, requireRole } from './auth';
 
 const app = express();
 
-dotenv.config({ path: path.resolve(__dirname, '../../.env'), override: true });
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const corsOptions = process.env.CORS_ORIGIN
   ? { origin: process.env.CORS_ORIGIN.split(','), credentials: true }
