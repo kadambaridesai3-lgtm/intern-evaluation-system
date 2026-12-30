@@ -465,28 +465,11 @@ app.get('/api/seed-database', requireRole('ADMIN'), async (_req, res) => {
   }
 });
 
-// ── One-time Secured Database Bootstrap Endpoint ──────────────────────────────
-app.post('/api/db-bootstrap', async (req, res) => {
-  if (!process.env.BOOTSTRAP_SECRET || req.header('x-bootstrap-secret') !== process.env.BOOTSTRAP_SECRET) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
-  try {
-    const { getPrisma } = await import('./lib/prisma');
-    const prisma = getPrisma();
-    await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "users" ("id" TEXT PRIMARY KEY, "email" TEXT NOT NULL UNIQUE, "password_hash" TEXT NOT NULL, "full_name" TEXT NOT NULL, "role" TEXT NOT NULL, "active" BOOLEAN NOT NULL DEFAULT true, "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updated_at" TIMESTAMP(3) NOT NULL)`);
-    res.json({ ok: true });
-  } catch (error: any) {
-    res.status(500).json({ error: error?.message || 'Database bootstrap failed' });
-  }
-});
-
 const clientDistPath = path.resolve(__dirname, '../../client/dist');
 if (fs.existsSync(clientDistPath)) {
   app.use(express.static(clientDistPath));
   app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api') || req.path === '/health') {
-      return next();
-    }
+    if (req.path.startsWith('/api') || req.path === '/health') return next();
     return res.sendFile(path.join(clientDistPath, 'index.html'));
   });
 }

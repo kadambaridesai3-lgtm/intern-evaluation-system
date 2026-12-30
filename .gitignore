@@ -42,5 +42,5 @@ Thumbs.db
 .idea/
 
 .vercel
-.neon/
+.neon
 .production-bootstrap.txt
