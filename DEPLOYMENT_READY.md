@@ -3,6 +3,8 @@
 ## Architecture
 
 - Frontend and API use one Vercel deployment URL.
+- The frontend is built with Vite and served from `client/dist`.
+- Browser API calls use relative `/api` paths by default, so `VITE_API_BASE_URL` should remain blank for same-origin Vercel hosting.
 - The API is deployed as a Vercel serverless function.
 - PostgreSQL is the required centralized database.
 - Authentication uses a signed, HttpOnly session cookie.

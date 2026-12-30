@@ -64,12 +64,14 @@ export function getSessionToken(req: Request): string | undefined {
 
 export function setSessionCookie(res: Response, token: string) {
   const secure = process.env.NODE_ENV === 'production';
-  res.setHeader('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax${secure ? '; Secure' : ''}; Max-Age=28800`);
+  const sameSite = secure ? 'None' : 'Lax';
+  res.setHeader('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=${sameSite}${secure ? '; Secure' : ''}; Max-Age=28800`);
 }
 
 export function clearSessionCookie(res: Response) {
   const secure = process.env.NODE_ENV === 'production';
-  res.setHeader('Set-Cookie', `${COOKIE_NAME}=; HttpOnly; Path=/; SameSite=Lax${secure ? '; Secure' : ''}; Max-Age=0`);
+  const sameSite = secure ? 'None' : 'Lax';
+  res.setHeader('Set-Cookie', `${COOKIE_NAME}=; HttpOnly; Path=/; SameSite=${sameSite}${secure ? '; Secure' : ''}; Max-Age=0`);
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
