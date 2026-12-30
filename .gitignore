@@ -40,3 +40,7 @@ pnpm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+.vercel
+.neon/
+.production-bootstrap.txt
