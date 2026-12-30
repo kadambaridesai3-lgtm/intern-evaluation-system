@@ -30,6 +30,33 @@ const corsOptions = process.env.CORS_ORIGIN
 app.use(cors(corsOptions));
 app.use(express.json());
 
+app.post('/api/db-bootstrap', async (req, res) => {
+  if (!process.env.BOOTSTRAP_SECRET || req.header('x-bootstrap-secret') !== process.env.BOOTSTRAP_SECRET) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+  try {
+    const { getPrisma } = await import('./lib/prisma');
+    const prisma = getPrisma();
+
+    const statements = [
+      `CREATE TABLE IF NOT EXISTS "users" ("id" TEXT PRIMARY KEY, "email" TEXT NOT NULL UNIQUE, "password_hash" TEXT NOT NULL, "full_name" TEXT NOT NULL, "role" TEXT NOT NULL, "active" BOOLEAN NOT NULL DEFAULT true, "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updated_at" TIMESTAMP(3) NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS "guides" ("id" TEXT PRIMARY KEY, "full_name" TEXT NOT NULL, "p_no" TEXT, "department" TEXT NOT NULL, "expertise_domains" TEXT NOT NULL, "required_skills" TEXT NOT NULL, "preferred_intern_types" TEXT NOT NULL, "max_capacity" INTEGER NOT NULL DEFAULT 20, "is_complete" BOOLEAN NOT NULL DEFAULT true, "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+      `CREATE TABLE IF NOT EXISTS "interns" ("id" TEXT PRIMARY KEY, "intern_id" TEXT NOT NULL UNIQUE, "full_name" TEXT NOT NULL, "phone" TEXT NOT NULL, "p_no" TEXT, "intern_type" TEXT NOT NULL, "college" TEXT NOT NULL, "branch" TEXT NOT NULL, "department" TEXT, "graduation_year" INTEGER NOT NULL, "cgpa" DOUBLE PRECISION NOT NULL, "twelfth_marks" DOUBLE PRECISION, "tenth_marks" DOUBLE PRECISION, "reference_name" TEXT, "skills" TEXT NOT NULL, "preferred_domain" TEXT NOT NULL, "start_date" TIMESTAMP(3) NOT NULL, "duration_months" INTEGER NOT NULL, "end_date" TIMESTAMP(3) NOT NULL, "status" TEXT NOT NULL DEFAULT 'Applied', "assigned_guide_id" TEXT, "Project_title" TEXT, "Project_details" TEXT, "project_required" TEXT DEFAULT 'Yes', "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY ("assigned_guide_id") REFERENCES "guides"("id") ON DELETE SET NULL ON UPDATE CASCADE)`,
+      `CREATE TABLE IF NOT EXISTS "match_logs" ("id" TEXT PRIMARY KEY, "intern_id" TEXT NOT NULL, "guide_id" TEXT NOT NULL, "match_score" DOUBLE PRECISION NOT NULL, "matched_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "confirmed_at" TIMESTAMP(3), "Allotted_at" TIMESTAMP(3), "notes" TEXT, FOREIGN KEY ("intern_id") REFERENCES "interns"("id") ON DELETE RESTRICT ON UPDATE CASCADE, FOREIGN KEY ("guide_id") REFERENCES "guides"("id") ON DELETE RESTRICT ON UPDATE CASCADE)`,
+      `CREATE TABLE IF NOT EXISTS "Project_reviews" ("id" TEXT PRIMARY KEY, "title" TEXT NOT NULL, "batch_name" TEXT NOT NULL, "review_date" TIMESTAMP(3) NOT NULL, "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+      `CREATE TABLE IF NOT EXISTS "evaluations" ("id" TEXT PRIMARY KEY, "review_id" TEXT NOT NULL, "presenter_id" TEXT NOT NULL, "presenter_name" TEXT NOT NULL, "evaluator_id" TEXT NOT NULL, "is_hr" BOOLEAN NOT NULL DEFAULT false, "technical" INTEGER NOT NULL, "communication" INTEGER NOT NULL, "confidence" INTEGER NOT NULL, "understanding" INTEGER NOT NULL, "problem_solving" INTEGER NOT NULL, "innovation" INTEGER NOT NULL, "documentation" INTEGER NOT NULL, "qa_handling" INTEGER NOT NULL, "presentation" INTEGER NOT NULL, "overall" INTEGER NOT NULL, "total_marks" INTEGER NOT NULL, "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY ("review_id") REFERENCES "Project_reviews"("id") ON DELETE CASCADE ON UPDATE CASCADE)`,
+      `CREATE TABLE IF NOT EXISTS "attendance_records" ("id" TEXT PRIMARY KEY, "intern_id" TEXT NOT NULL, "attendance_date" TIMESTAMP(3) NOT NULL, "submitted_at" TIMESTAMP(3) NOT NULL, "status" TEXT NOT NULL DEFAULT 'PRESENT', "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY ("intern_id") REFERENCES "interns"("intern_id") ON DELETE CASCADE ON UPDATE CASCADE)`,
+      `CREATE TABLE IF NOT EXISTS "corporate_audit_logs" ("id" TEXT PRIMARY KEY, "user" TEXT NOT NULL DEFAULT 'System User', "module" TEXT NOT NULL, "action" TEXT NOT NULL, "description" TEXT NOT NULL, "date_time" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "ip_address" TEXT, "device" TEXT, "browser" TEXT)`,
+      `CREATE TABLE IF NOT EXISTS "upload_history" ("id" TEXT PRIMARY KEY, "file_name" TEXT NOT NULL, "upload_time" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "uploaded_by" TEXT NOT NULL DEFAULT 'System Admin', "records_imported" INTEGER NOT NULL DEFAULT 0, "status" TEXT NOT NULL DEFAULT 'Success', "module" TEXT NOT NULL DEFAULT 'General')`
+    ];
+    for (const statement of statements) await prisma.$executeRawUnsafe(statement);
+
+    res.json({ ok: true });
+  } catch (error: any) {
+    res.status(500).json({ error: error?.message || 'Database bootstrap failed' });
+  }
+});
+
 app.use('/api/auth', authRoutes);
 app.use('/api', requireAuth);
 
@@ -441,18 +468,7 @@ app.post('/api/db-bootstrap', async (req, res) => {
   try {
     const { getPrisma } = await import('./lib/prisma');
     const prisma = getPrisma();
-    const statements = [
-      `CREATE TABLE IF NOT EXISTS "users" ("id" TEXT PRIMARY KEY, "email" TEXT NOT NULL UNIQUE, "password_hash" TEXT NOT NULL, "full_name" TEXT NOT NULL, "role" TEXT NOT NULL, "active" BOOLEAN NOT NULL DEFAULT true, "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updated_at" TIMESTAMP(3) NOT NULL)`,
-      `CREATE TABLE IF NOT EXISTS "guides" ("id" TEXT PRIMARY KEY, "full_name" TEXT NOT NULL, "p_no" TEXT, "department" TEXT NOT NULL, "expertise_domains" TEXT NOT NULL, "required_skills" TEXT NOT NULL, "preferred_intern_types" TEXT NOT NULL, "max_capacity" INTEGER NOT NULL DEFAULT 20, "is_complete" BOOLEAN NOT NULL DEFAULT true, "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
-      `CREATE TABLE IF NOT EXISTS "interns" ("id" TEXT PRIMARY KEY, "intern_id" TEXT NOT NULL UNIQUE, "full_name" TEXT NOT NULL, "phone" TEXT NOT NULL, "p_no" TEXT, "intern_type" TEXT NOT NULL, "college" TEXT NOT NULL, "branch" TEXT NOT NULL, "department" TEXT, "graduation_year" INTEGER NOT NULL, "cgpa" DOUBLE PRECISION NOT NULL, "twelfth_marks" DOUBLE PRECISION, "tenth_marks" DOUBLE PRECISION, "reference_name" TEXT, "skills" TEXT NOT NULL, "preferred_domain" TEXT NOT NULL, "start_date" TIMESTAMP(3) NOT NULL, "duration_months" INTEGER NOT NULL, "end_date" TIMESTAMP(3) NOT NULL, "status" TEXT NOT NULL DEFAULT 'Applied', "assigned_guide_id" TEXT, "Project_title" TEXT, "Project_details" TEXT, "project_required" TEXT DEFAULT 'Yes', "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY ("assigned_guide_id") REFERENCES "guides"("id") ON DELETE SET NULL ON UPDATE CASCADE)`,
-      `CREATE TABLE IF NOT EXISTS "match_logs" ("id" TEXT PRIMARY KEY, "intern_id" TEXT NOT NULL, "guide_id" TEXT NOT NULL, "match_score" DOUBLE PRECISION NOT NULL, "matched_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "confirmed_at" TIMESTAMP(3), "Allotted_at" TIMESTAMP(3), "notes" TEXT, FOREIGN KEY ("intern_id") REFERENCES "interns"("id") ON DELETE RESTRICT ON UPDATE CASCADE, FOREIGN KEY ("guide_id") REFERENCES "guides"("id") ON DELETE RESTRICT ON UPDATE CASCADE)`,
-      `CREATE TABLE IF NOT EXISTS "Project_reviews" ("id" TEXT PRIMARY KEY, "title" TEXT NOT NULL, "batch_name" TEXT NOT NULL, "review_date" TIMESTAMP(3) NOT NULL, "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
-      `CREATE TABLE IF NOT EXISTS "evaluations" ("id" TEXT PRIMARY KEY, "review_id" TEXT NOT NULL, "presenter_id" TEXT NOT NULL, "presenter_name" TEXT NOT NULL, "evaluator_id" TEXT NOT NULL, "is_hr" BOOLEAN NOT NULL DEFAULT false, "technical" INTEGER NOT NULL, "communication" INTEGER NOT NULL, "confidence" INTEGER NOT NULL, "understanding" INTEGER NOT NULL, "problem_solving" INTEGER NOT NULL, "innovation" INTEGER NOT NULL, "documentation" INTEGER NOT NULL, "qa_handling" INTEGER NOT NULL, "presentation" INTEGER NOT NULL, "overall" INTEGER NOT NULL, "total_marks" INTEGER NOT NULL, "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY ("review_id") REFERENCES "Project_reviews"("id") ON DELETE CASCADE ON UPDATE CASCADE)`,
-      `CREATE TABLE IF NOT EXISTS "attendance_records" ("id" TEXT PRIMARY KEY, "intern_id" TEXT NOT NULL, "attendance_date" TIMESTAMP(3) NOT NULL, "submitted_at" TIMESTAMP(3) NOT NULL, "status" TEXT NOT NULL DEFAULT 'PRESENT', "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY ("intern_id") REFERENCES "interns"("intern_id") ON DELETE CASCADE ON UPDATE CASCADE)`,
-      `CREATE TABLE IF NOT EXISTS "corporate_audit_logs" ("id" TEXT PRIMARY KEY, "user" TEXT NOT NULL DEFAULT 'System User', "module" TEXT NOT NULL, "action" TEXT NOT NULL, "description" TEXT NOT NULL, "date_time" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "ip_address" TEXT, "device" TEXT, "browser" TEXT)`,
-      `CREATE TABLE IF NOT EXISTS "upload_history" ("id" TEXT PRIMARY KEY, "file_name" TEXT NOT NULL, "upload_time" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "uploaded_by" TEXT NOT NULL DEFAULT 'System Admin', "records_imported" INTEGER NOT NULL DEFAULT 0, "status" TEXT NOT NULL DEFAULT 'Success', "module" TEXT NOT NULL DEFAULT 'General')`
-    ];
-    for (const statement of statements) await prisma.$executeRawUnsafe(statement);
+    await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "users" ("id" TEXT PRIMARY KEY, "email" TEXT NOT NULL UNIQUE, "password_hash" TEXT NOT NULL, "full_name" TEXT NOT NULL, "role" TEXT NOT NULL, "active" BOOLEAN NOT NULL DEFAULT true, "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updated_at" TIMESTAMP(3) NOT NULL)`);
     res.json({ ok: true });
   } catch (error: any) {
     res.status(500).json({ error: error?.message || 'Database bootstrap failed' });
